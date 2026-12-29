@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, View, TextInput, Pressable, Alert } from 'react-native';
 import { colors } from '@/constants/themes';
 import { useUserSettingsStore } from '@/store/userSettingsStore';
-import { ExerciseCategory,Exercise } from '@/types/models'; 
+import { ExerciseCategory, Exercise, MuscleLoad } from '@/types/models';
+import MuscleLoadEditor from '@/components/exercises/MuscleLoadEditor';
 import * as Crypto from 'expo-crypto';
 
 interface AddExerciseProps {
@@ -17,6 +18,15 @@ export default function AddExercise({ onAddExercise, onCancel }: AddExerciseProp
 
   const [name, setName] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ExerciseCategory | null>(null);
+  const [muscleLoads, setMuscleLoads] = useState<MuscleLoad[]>([]);
+  const [muscleLoadsValid, setMuscleLoadsValid] = useState(false);
+  // bumping this key remounts MuscleLoadEditor so its internal state resets after submit
+  const [editorKey, setEditorKey] = useState(0);
+
+  const handleMuscleLoadsChange = useCallback((loads: MuscleLoad[]) => {
+    setMuscleLoads(loads);
+    setMuscleLoadsValid(loads.length > 0);
+  }, []);
 
   const categories: ExerciseCategory[] = [
     'chest',
@@ -39,6 +49,10 @@ export default function AddExercise({ onAddExercise, onCancel }: AddExerciseProp
       Alert.alert('Validation Error', 'Please select a target muscle category.');
       return;
     }
+    if (!muscleLoadsValid || muscleLoads.length === 0) {
+      Alert.alert('Validation Error', 'Please assign at least one muscle with a load between 0 and 1.');
+      return;
+    }
 
     onAddExercise({
       id: Crypto.randomUUID(),
@@ -46,12 +60,15 @@ export default function AddExercise({ onAddExercise, onCancel }: AddExerciseProp
       category: selectedCategory,
       isCustom: true, 
       isArchived: false,
-      muscleLoads: [],
+      muscleLoads,
     });
 
     
     setName('');
     setSelectedCategory(null);
+    setMuscleLoads([]);
+    setMuscleLoadsValid(false);
+    setEditorKey((key) => key + 1);
   };
 
   return (
@@ -89,6 +106,12 @@ export default function AddExercise({ onAddExercise, onCancel }: AddExerciseProp
           })}
         </View>
       </View>
+
+      <MuscleLoadEditor
+        key={editorKey}
+        onConfirm={handleMuscleLoadsChange}
+        confirmLabel="Confirm Muscle Loads"
+      />
 
       <View style={styles.buttonRow}>
         {onCancel && (

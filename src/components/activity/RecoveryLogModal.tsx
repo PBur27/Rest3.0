@@ -33,7 +33,8 @@ export default function RecoveryLogModal({
   const exercises = useExerciseStore((state) => state.exercises);
 
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
-    exercises.length > 0 ? exercises[0].id : "",
+    // skip archived exercises when picking the default selection
+    exercises.find((ex) => !ex.isArchived)?.id ?? "",
   );
   const [intensity, setIntensity] = useState("0.8");
   const [bedtime, setBedtime] = useState("22:30");
@@ -43,24 +44,31 @@ export default function RecoveryLogModal({
 
   const dailyLogStore = useDailyLogStore();
 
-  const handleSave = () => {
-    console.log("Testing Save Data:", {
-      type,
-      selectedExerciseId,
-      intensity: Number(intensity),
-      hoursSlept: Number(hoursSlept),
-      bedtime,
-      calories: Number(calories),
-      protein: Number(protein),
-    });
+  // Parse a user-typed number; returns null for NaN/empty/garbage input.
+  // Accepts both "7.5" and "7,5" (localised decimal separator).
+  const parseNumber = (value: string): number | null => {
+    const parsed = Number(value.trim().replace(",", "."));
+    return Number.isFinite(parsed) ? parsed : null;
+  };
 
+  const handleSave = () => {
     const todayDateKey = getTodayKey();
 
-    if (type === "workout" && selectedExerciseId) {
+    if (type === "workout") {
+      if (!selectedExerciseId) {
+        alert("Please select an exercise.");
+        return;
+      }
+      // intensity is a 0-1 scale (see LoggedExercise in types/models.ts)
+      const parsedIntensity = parseNumber(intensity);
+      if (parsedIntensity === null || parsedIntensity < 0 || parsedIntensity > 1) {
+        alert("Please enter an intensity between 0.0 and 1.0, e.g., 0.8");
+        return;
+      }
       dailyLogStore.logExerciseToDate(
         todayDateKey,
         selectedExerciseId,
-        Number(intensity),
+        parsedIntensity,
       );
     } else if (type === "sleep") {
       const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
@@ -69,16 +77,33 @@ export default function RecoveryLogModal({
         alert("Please enter a valid time format (HH:MM), e.g., 22:30");
         return;
       }
+      // sleepHours feeds recoveryCalculation.ts — must be a sane number of hours
+      const parsedHoursSlept = parseNumber(hoursSlept);
+      if (parsedHoursSlept === null || parsedHoursSlept <= 0 || parsedHoursSlept > 24) {
+        alert("Please enter hours slept between 0.1 and 24, e.g., 7.5");
+        return;
+      }
       dailyLogStore.logSleepToDate(
         todayDateKey,
-        Number(hoursSlept),
+        parsedHoursSlept,
         bedtime,
       );
     } else if (type === "diet") {
+      // calories & protein feed recoveryCalculation.ts — must be non-negative finite numbers
+      const parsedCalories = parseNumber(calories);
+      if (parsedCalories === null || parsedCalories < 0) {
+        alert("Please enter a valid calorie amount (a positive number), e.g., 1800");
+        return;
+      }
+      const parsedProtein = parseNumber(protein);
+      if (parsedProtein === null || parsedProtein < 0) {
+        alert("Please enter a valid protein amount (a positive number), e.g., 120");
+        return;
+      }
       dailyLogStore.logDietToDate(
         todayDateKey,
-        Number(calories),
-        Number(protein),
+        parsedCalories,
+        parsedProtein,
       );
     }
 
@@ -143,14 +168,16 @@ export default function RecoveryLogModal({
                 style={styles.picker}
                 dropdownIconColor={theme === "dark" ? "#FFF" : "#000"}
               >
-                {exercises.map((ex) => (
-                  <Picker.Item
-                    key={ex.id}
-                    label={ex.name}
-                    value={ex.id}
-                    color={theme === "dark" ? "#FFF" : "#000"}
-                  />
-                ))}
+                {exercises
+                  .filter((ex) => !ex.isArchived)
+                  .map((ex) => (
+                    <Picker.Item
+                      key={ex.id}
+                      label={ex.name}
+                      value={ex.id}
+                      color={theme === "dark" ? "#FFF" : "#000"}
+                    />
+                  ))}
               </Picker>
             </View>
 

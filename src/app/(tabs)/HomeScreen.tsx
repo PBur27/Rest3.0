@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -17,12 +17,16 @@ export default function HomeScreen() {
   const styles = createStyles(colors[theme]);
   
   // workout and recovery log
-  const dailyLog = useDailyLogStore()
-  //console.log(dailyLog.history)
+  const history = useDailyLogStore((state) => state.history);
 
-  const calculated7DayNetExertion = calculate7DayNetExertion(dailyLog.history)
-  const organism: Organism = mapExertionLevelsToOrganism(calculated7DayNetExertion)
-  console.log(organism)
+  const calculated7DayNetExertion = useMemo(
+    () => calculate7DayNetExertion(history),
+    [history],
+  );
+  const organism: Organism = useMemo(
+    () => mapExertionLevelsToOrganism(calculated7DayNetExertion),
+    [calculated7DayNetExertion],
+  );
 
 
 

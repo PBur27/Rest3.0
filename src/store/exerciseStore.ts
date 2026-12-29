@@ -1,13 +1,14 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { createMMKV } from "react-native-mmkv";
-import { Exercise } from "@/types/models";
+import { Exercise, MuscleLoad } from "@/types/models";
 import { defaultExercises } from "@/constants/defaultExercises";
 
 interface ExerciseState {
   exercises: Exercise[];
   addCustomExercise: (exercise: Exercise) => void;
   deleteExercise: (exerciseId: string) => void;
+  updateExerciseMuscleLoads: (exerciseId: string, muscleLoads: MuscleLoad[]) => void;
   seedDefaultExercises: () => void;
 }
 
@@ -48,6 +49,26 @@ export const useExerciseStore = create<ExerciseState>()(
           updatedExercises[index] = {
             ...updatedExercises[index],
             isArchived: true,
+          };
+
+          return { exercises: updatedExercises };
+        }),
+
+      updateExerciseMuscleLoads: (exerciseId, muscleLoads) =>
+        set((state) => {
+          // only custom exercises may have their muscle loads edited;
+          // default exercises are read-only baselines
+          const index = state.exercises.findIndex(
+            (e) => e.id === exerciseId && e.isCustom,
+          );
+
+          if (index === -1) return state; //safety check
+
+          const updatedExercises = [...state.exercises];
+
+          updatedExercises[index] = {
+            ...updatedExercises[index],
+            muscleLoads,
           };
 
           return { exercises: updatedExercises };

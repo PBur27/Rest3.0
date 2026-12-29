@@ -2,7 +2,7 @@ import { createMMKV } from "react-native-mmkv";
 
 // Reference your exact storage containers by their IDs
 const logStorage = createMMKV({ id: "daily-log-storage" });
-const settingsStorage = createMMKV({ id: "user-settings-storage" });
+const settingsStorage = createMMKV({ id: "user-settings" });
 const exerciseStorage = createMMKV({ id: "exercise-storage" });
 
 export const storageAdmin = {
